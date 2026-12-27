@@ -1,12 +1,17 @@
 {
   "name": "script-dock",
   "private": true,
+  "description": "A local macOS app to organize and run project scripts, with environments and live logs",
+  "keywords": ["macos", "script-runner", "script-launcher", "npm-scripts", "shell-scripts", "tauri", "agent-skill"],
+  "homepage": "https://github.com/0xyu/script-dock",
+  "repository": { "type": "git", "url": "git+https://github.com/0xyu/script-dock.git" },
   "license": "MIT",
   "version": "0.1.0",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev --port 47820",
-    "build": "tauri build --bundles app"
+    "build": "tauri build --bundles app",
+    "build:debug": "tauri build --debug --bundles app --config src-tauri/tauri.debug.conf.json"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

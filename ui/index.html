@@ -133,7 +133,7 @@
         <button type="button" id="em-delete" class="danger" data-i18n="delete_environment">Delete environment</button>
         <span class="spacer"></span>
         <button type="button" id="em-close" data-i18n="close">Close</button>
-        <button type="submit" class="primary" data-i18n="save">Save</button>
+        <button type="submit" id="em-save" class="primary" data-i18n="save">Save</button>
       </div>
     </form>
   </div>
@@ -149,7 +149,8 @@
         <button type="button" id="run-add" class="ghost small" data-i18n="add_param">＋ Add parameter</button>
       </div>
       <label><span data-i18n="cli_args">Command-line arguments</span><textarea id="run-args" rows="1" spellcheck="false" placeholder="Optional, separated by spaces; quote values with spaces" data-i18n-placeholder="args_hint"></textarea></label>
-      <div class="hint" data-i18n="run_hint">Changes here apply to this run only</div>
+      <label class="check"><input type="checkbox" id="run-remember" /> <span data-i18n="run_remember">Remember for this script and use next time</span></label>
+      <div class="hint" data-i18n="run_hint">Changes here are not written to the config</div>
       <div id="run-error" class="ed-error" hidden></div>
       <div class="ed-actions">
         <span class="spacer"></span>
@@ -161,15 +162,32 @@
 
   <!-- Asks at first launch whether to keep an activity log; later used to manage it. -->
   <div id="audit" class="modal" hidden>
-    <div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="au-title">
+    <div class="ed-box" id="au-box" role="dialog" aria-modal="true" aria-labelledby="au-title">
       <div class="au-head">
         <h2 id="au-title" data-i18n="audit_log">Activity log</h2>
         <select id="au-lang" class="lang" aria-label="Language"></select>
       </div>
       <div id="au-state"></div>
-      <p data-i18n="audit_about"></p>
-      <p data-i18n="audit_contents"></p>
-      <p class="au-risk">⚠️ <strong data-i18n="audit_risk_title"></strong> <span data-i18n="audit_risk"></span></p>
+      <div id="au-view">
+        <div class="au-bar">
+          <span id="au-by" data-i18n="audit_by">Done by</span>
+          <div id="au-filter" class="segments" role="group" aria-labelledby="au-by">
+            <button type="button" data-source="" data-i18n="audit_all">All</button>
+            <button type="button" data-source="app" data-i18n="audit_person">Person</button>
+            <button type="button" data-source="agent" data-i18n="audit_agent">Agent</button>
+          </div>
+          <span class="spacer"></span>
+          <button type="button" id="au-reload" class="ghost small" data-i18n="reload">Reload</button>
+        </div>
+        <div id="au-list" tabindex="0" role="list" aria-labelledby="au-title"></div>
+        <div id="au-more" class="hint"></div>
+      </div>
+      <details id="au-info">
+        <summary data-i18n="audit_info">About the activity log</summary>
+        <p data-i18n="audit_about"></p>
+        <p data-i18n="audit_contents"></p>
+        <p class="au-risk">⚠️ <strong data-i18n="audit_risk_title"></strong> <span data-i18n="audit_risk"></span></p>
+      </details>
       <div id="au-error" class="ed-error" hidden></div>
       <div class="ed-actions">
         <button type="button" id="au-clear" class="danger" data-i18n="audit_clear">Clear history</button>

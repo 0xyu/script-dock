@@ -1,0 +1,9 @@
+{
+  "name": "script-dock",
+  "description": "Lets a coding agent list, run and register the project scripts saved in ScriptDock, a local macOS script launcher. Shows parameter names only, never their values.",
+  "author": { "name": "0xyu", "url": "https://github.com/0xyu" },
+  "homepage": "https://github.com/0xyu/script-dock",
+  "repository": "https://github.com/0xyu/script-dock",
+  "license": "MIT",
+  "keywords": ["macos", "script-runner", "script-launcher", "npm-scripts", "shell-scripts", "environment-variables", "agent-skill"]
+}

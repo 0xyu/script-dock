@@ -1,16 +1,26 @@
-# ScriptDock
+# ScriptDock：macOS 腳本啟動器
 
 [English](README.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | 繁體中文
 
-輕量的 macOS 腳本啟動器：依專案管理 sh / ps1 / npm 腳本，一鍵執行並即時查看日誌。
+輕量的開源 macOS 腳本啟動器：依專案管理 sh / ps1 / npm 腳本，選擇 sandbox、production 等環境執行，並即時查看日誌。Claude Code 等 AI 程式開發 agent 也能透過內附的 agent skill 執行同一批腳本。
 
 **100% 在本機執行：沒有雲端、不需帳號、不做任何遙測。資料都留在你的 Mac 上。** 詳見[隱私](#隱私)。
+
+![ScriptDock 主畫面](docs/images/main.png)
 
 - Tauri 2 + 原生 HTML/JS（沒有 React 之類的框架）
 - 閒置時 CPU 使用率接近 0：不輪詢、不監看檔案，輸出每 80 ms 批次更新一次
 - 每個腳本最多保留 3000 行日誌，記憶體用量不會持續增加
 - 每個腳本都在獨立的行程群組中執行，按「停止」會一併結束它啟動的子行程
 - 結束 App 時，所有還在執行的腳本都會停止
+
+## 適合的情況
+
+- 開發伺服器、建置、部署、資料庫遷移等腳本散落在多個 repository，想集中在一個視窗管理
+- 同一個腳本要在多個環境執行，每個環境的變數不同
+- 想讓 AI 程式開發 agent 執行已儲存的腳本，又不顯示參數值
+
+它不是排程工具或 CI 系統，只支援 macOS 11 以上版本；目前沒有預先建置的下載檔，需要從原始碼建置。
 
 ## 建置（只需要做一次）
 
@@ -106,6 +116,8 @@ projects:
 
 環境是一組有名稱的預設參數，例如 sandbox 或 production。綁定到專案後，執行該專案的腳本時就可以選用。
 
+![ScriptDock 環境設定](docs/images/environments.png)
+
 - 左下角「環境管理」：新增、編輯和刪除環境，設定預設參數，並勾選要使用它的專案
 - 「編輯專案」裡也可以勾選環境；有多個環境時，可以選擇預設的那一個
 - 一個環境可以綁定多個專案，一個專案也可以綁定多個環境
@@ -144,7 +156,10 @@ environments:
 
 點「執行」會先開啟對話框，列出這次執行的參數（所選環境的預設值，加上專案 / 群組 / 腳本的 `env`）和命令列引數（腳本的 `args`）。你可以修改、新增或移除，然後點「執行」，或點「關閉」取消。
 
-- 修改只對這一次執行生效，不會存回設定檔
+![ScriptDock 執行對話框](docs/images/run-dialog.png)
+
+- 修改不會存回 `config.yaml`。勾選「為這個腳本記住，下次執行時預設帶入」時（預設勾選），下次執行同一個腳本會自動帶入這次的環境、參數和引數；來自上次的值會標示「上次」
+- 取消勾選後執行，下次就會回到預設值。記住的參數只會用在當時選擇的環境，agent skill 不會使用它們
 - 切換環境會重新載入它的預設值；手動新增的參數會保留
 - Enter = 執行，⇧Enter = 在值裡換行，Esc = 關閉
 - 設了 `confirm: true` 的腳本，需要點兩次「執行」
@@ -175,12 +190,13 @@ App 不會發出任何網路請求。它儲存的所有內容都在你 Mac 上�
 | 專案、腳本、環境 | `~/.config/script-dock/config.yaml` |
 | 操作記錄（啟用後才有） | `~/Library/Logs/ScriptDock/audit-YYYY-MM.jsonl` |
 | 是否啟用操作記錄 | `~/Library/Application Support/ScriptDock/settings.json` |
+| 群組收合狀態、語言、記住的執行設定（包含修改過的參數值，以純文字儲存） | `~/Library/WebKit/io.github.0xyu.scriptdock` |
 
-有兩件事不受 App 控制：你的腳本本身可能會使用網路；如果你使用 agent skill，Claude 會看到腳本名稱、參數名稱和腳本輸出。
+有兩件事不受 App 控制：你的腳本本身可能會使用網路；如果你使用 agent skill，agent 和它的模型供應商會看到腳本名稱、參數名稱和腳本輸出。
 
 ### 操作記錄
 
-第一次啟動時，App 會詢問是否記錄你執行和修改腳本的歷史。只有選擇「啟用」才會開始記錄。之後可以在左下角「操作記錄」裡啟用或停用、打開資料夾，或清除記錄。
+第一次啟動時，App 會詢問是否記錄你執行和修改腳本的歷史。只有選擇「啟用」才會開始記錄。之後可以在左下角「操作記錄」裡查看最新的 500 筆記錄，依操作者篩選「人」（在 App 裡操作）或「Agent」（透過 agent skill 操作），也可以啟用或停用、打開資料夾，或清除記錄。
 
 > ⚠️ **記錄可能會遺失。** 它存放在系統的日誌資料夾，可能被 macOS 或清理工具刪除，且無法復原。如需長期保留，請自行備份。
 
@@ -194,17 +210,30 @@ App 不會發出任何網路請求。它儲存的所有內容都在你 Mac 上�
 {"time":"2026-12-27T18:09:00+08:00","source":"app","action":"script.start","project":"api","script":"Deploy","environment":"sandbox","params":["AWS_PROFILE"],"pid":4321}
 ```
 
-## Agent skill（在 Claude Code 中使用 ScriptDock）
+## Agent skill（在 Claude Code 等 agent 中使用 ScriptDock）
 
-`skill/script-dock` 是一個 agent skill。有了它，Claude 可以列出你的專案、用指定的環境執行腳本，以及新增腳本和非機密參數。它只會顯示參數名稱，不會顯示參數值。
+`skills/script-dock` 是一個 agent skill。有了它，Claude Code 等 AI 程式開發 agent 可以列出你的專案、用指定的環境執行腳本，以及新增腳本和非機密參數。它只會顯示參數名稱，不會顯示參數值。
 
-安裝時，在這個 repository 的資料夾裡執行（更新時再執行一次）：
+選擇以下任一種方式安裝。在 Claude Code 中以外掛安裝：
 
-```bash
-mkdir -p ~/.claude/skills && cp -R skill/script-dock ~/.claude/skills/
+```
+/plugin marketplace add 0xyu/script-dock
+/plugin install script-dock@script-dock
 ```
 
-接著開啟新的 Claude Code 工作階段，輸入 `/script-dock`，或直接說「用 script-dock 列出我的專案」。
+在 Claude Code、Codex、Cursor 等 agent 中，使用 [skills CLI](https://github.com/vercel-labs/skills)：
+
+```bash
+npx skills add 0xyu/script-dock -g
+```
+
+或在這個 repository 的資料夾裡手動安裝到 Claude Code（更新時再執行一次）：
+
+```bash
+mkdir -p ~/.claude/skills && cp -R skills/script-dock ~/.claude/skills/
+```
+
+接著開啟新的工作階段，輸入 `/script-dock`（以外掛安裝時為 `/script-dock:script-dock`），或直接說「用 script-dock 列出我的專案」。
 如果只想在某個專案裡使用，把它複製到該專案的 `.claude/skills/`。它使用 macOS 內建的 `/usr/bin/ruby`，不需要安裝其他東西。
 
 ## 語言

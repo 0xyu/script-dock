@@ -56,6 +56,7 @@ button {
   cursor: default;
 }
 button:hover { filter: brightness(0.97); }
+button:disabled { opacity: .45; filter: none; }
 button.ghost { background: transparent; }
 button.small { padding: 2px 8px; font-size: 12px; }
 button.link { background: none; border: none; padding: 0; color: var(--muted); font-family: var(--mono); font-size: 11.5px; }
@@ -251,3 +252,33 @@ button.danger { background: transparent; border-color: var(--err); color: var(--
 .au-risk { padding: 8px 10px; border-radius: 6px; background: color-mix(in srgb, var(--warn) 12%, transparent); }
 #au-state { font-weight: 500; }
 #au-state.on { color: var(--ok); }
+.ed-box.viewing { width: min(820px, 94vw); }
+#au-view { display: flex; flex-direction: column; gap: 8px; }
+#au-view[hidden] { display: none; }
+.au-bar { display: flex; align-items: center; gap: 8px; }
+#au-by { font-size: 12px; color: var(--muted); }
+.segments { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.segments button { border: none; border-radius: 0; background: transparent; padding: 3px 12px; font-size: 12px; }
+.segments button + button { border-left: 1px solid var(--line); }
+.segments button[aria-pressed="true"] { background: var(--sel); font-weight: 500; }
+.segments button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#au-list {
+  height: 42vh; min-height: 120px; overflow-y: auto; background: var(--log-bg);
+  border: 1px solid var(--line); border-radius: 6px; font-size: 12px;
+  -webkit-user-select: text; user-select: text;
+}
+.au-row {
+  display: grid; grid-template-columns: 132px 52px 112px minmax(0, 1fr) auto; gap: 10px;
+  align-items: baseline; padding: 6px 10px; border-bottom: 1px solid var(--line);
+}
+.au-row .time { font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+.au-row .who { font-size: 11px; text-align: center; border-radius: 4px; padding: 1px 4px; background: var(--hover); }
+.au-row .who.agent { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.au-row .target { font-weight: 500; overflow-wrap: anywhere; }
+.au-row .details { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-row .result { color: var(--muted); font-variant-numeric: tabular-nums; }
+.au-row .result.fail { color: var(--err); }
+#au-info > summary { color: var(--muted); font-size: 12px; }
+#au-info.asking > summary { display: none; }
+#au-info > p + p { margin-top: 10px; }
+#au-info:not(.asking) > summary + p { margin-top: 8px; }

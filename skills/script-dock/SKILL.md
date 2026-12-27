@@ -1,6 +1,6 @@
 ---
 name: script-dock
-description: Use the user's ScriptDock app (~/.config/script-dock/config.yaml) to find projects, run their saved scripts with the right environment, and register new scripts or parameters. Use when the user mentions ScriptDock, names one of its projects together with its env, scripts or deploy, or asks to add a script to a project there.
+description: List, run and register the project scripts saved in ScriptDock, a local macOS script launcher (~/.config/script-dock/config.yaml), with the right environment and without exposing secret values. Use when the user mentions ScriptDock, names one of its projects together with its env, scripts, dev server, build or deploy, asks which saved scripts a project has, or asks to save a script or parameter there.
 ---
 
 # ScriptDock
@@ -8,17 +8,21 @@ description: Use the user's ScriptDock app (~/.config/script-dock/config.yaml) t
 ScriptDock is a Mac app that stores projects, their scripts, and named environments (sets of parameters such as AWS keys) in `~/.config/script-dock/config.yaml`. The app has no command line or API. The bundled `sm.rb` reads the same file and starts scripts by the same rules. If that file does not exist, both use the one from the app's old name, `~/.config/script-manager/config.yaml`.
 
 ```bash
-SM=~/.claude/skills/script-dock/scripts/sm.rb
-$SM list                                   # projects
-$SM show my-api                            # scripts, bound environments, parameter names
-$SM run my-api status -- --verbose        # run; what follows -- replaces the saved args
-$SM run PROJECT SCRIPT --env sandbox --set PORT=47821
-$SM run PROJECT SCRIPT --with CLOUDFLARE_API_TOKEN   # include a parameter that is off by default
-$SM add-script PROJECT NAME --file ./x.sh [--group G] [--confirm]
-$SM set-param prod AWS_REGION=ap-southeast-1
+SM="${CLAUDE_SKILL_DIR}/scripts/sm.rb"
+"$SM" list                                   # projects
+"$SM" show my-api                            # scripts, bound environments, parameter names
+"$SM" run my-api status -- --verbose        # run; what follows -- replaces the saved args
+"$SM" run PROJECT SCRIPT --env sandbox --set PORT=47821
+"$SM" run PROJECT SCRIPT --with CLOUDFLARE_API_TOKEN   # include a parameter that is off by default
+"$SM" add-script PROJECT NAME --file ./x.sh [--group G] [--confirm]
+"$SM" set-param prod AWS_REGION=ap-southeast-1
 ```
 
+`CLAUDE_SKILL_DIR` is the folder that contains this file. Claude Code fills it in; in other agents, write the full path yourself.
+
 Start with `list` and `show`: projects and scripts change, so don't rely on names remembered from earlier.
+
+If `sm.rb` reports that there is no config, ScriptDock has not been set up on this Mac. Tell the user, and point to https://github.com/0xyu/script-dock for the build steps. Don't install it or create the config yourself unless they ask.
 
 ## Secrets
 

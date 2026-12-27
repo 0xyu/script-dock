@@ -2,7 +2,7 @@
 //!
 //! It never leaves this Mac, and nothing is written until the user turns it on.
 //! Entries hold names only: no parameter values, commands, arguments or output,
-//! because those can contain secrets. `skill/script-dock/scripts/sm.rb` writes
+//! because those can contain secrets. `skills/script-dock/scripts/sm.rb` writes
 //! to the same files; keep the paths and fields in step.
 
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,17 @@ pub struct AuditStatus {
     has_logs: bool,
     /// Why the last entry could not be written, if it couldn't.
     error: Option<String>,
+}
+
+/// At most this many entries are shown; older ones stay in the files.
+const MAX_ENTRIES: usize = 500;
+
+#[derive(Serialize)]
+pub struct AuditEntries {
+    /// Newest first.
+    entries: Vec<Value>,
+    /// There are older matching entries that were left out.
+    more: bool,
 }
 
 static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
@@ -137,6 +148,33 @@ fn clear(home: &Path) -> io::Result<()> {
     log_files(home)?.iter().try_for_each(fs::remove_file)
 }
 
+/// The newest entries, only those of one source ("app" or "agent") if given.
+/// Lines that aren't valid entries, such as a half-written one, are skipped.
+fn entries(home: &Path, source: Option<&str>, max: usize) -> io::Result<AuditEntries> {
+    let mut files = log_files(home)?;
+    files.sort(); // the month is in the name
+    let mut entries = Vec::new();
+    for file in files.iter().rev() {
+        let bytes = fs::read(file)?;
+        for line in String::from_utf8_lossy(&bytes).lines().rev() {
+            let Ok(entry) = serde_json::from_str::<Value>(line) else { continue };
+            if !entry.is_object() || source.is_some_and(|s| entry["source"] != s) {
+                continue;
+            }
+            if entries.len() == max {
+                return Ok(AuditEntries { entries, more: true });
+            }
+            entries.push(entry);
+        }
+    }
+    Ok(AuditEntries { entries, more: false })
+}
+
+#[tauri::command(async)]
+pub fn audit_entries(source: Option<String>) -> Result<AuditEntries, String> {
+    entries(&crate::home(), source.as_deref(), MAX_ENTRIES).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn audit_status() -> AuditStatus {
     status(&crate::home())
@@ -162,6 +200,29 @@ pub fn clear_audit() -> Result<AuditStatus, String> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn lists_newest_first_by_source() {
+        let home = std::env::temp_dir().join(format!("script-dock-audit-list-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&home);
+        assert!(entries(&home, None, 10).unwrap().entries.is_empty()); // no folder yet
+
+        fs::create_dir_all(log_dir(&home)).unwrap();
+        let write = |month: &str, text: &str| fs::write(log_dir(&home).join(format!("audit-{month}.jsonl")), text).unwrap();
+        write("2026-12", "{\"source\":\"app\",\"pid\":3}\n{\"source\":\"agent\",\"pid\":4}\n42\n{\"source\":\"ap");
+        write("2026-11", "{\"source\":\"agent\",\"pid\":1}\n{\"source\":\"app\",\"pid\":2}\n");
+        let list = |source, max| {
+            let found = entries(&home, source, max).unwrap();
+            (found.entries.iter().map(|e| e["pid"].as_i64().unwrap()).collect::<Vec<_>>(), found.more)
+        };
+        assert_eq!(list(None, 10), (vec![4, 3, 2, 1], false));
+        assert_eq!(list(Some("app"), 10), (vec![3, 2], false));
+        assert_eq!(list(Some("agent"), 10), (vec![4, 1], false));
+        // The limit counts matching entries only.
+        assert_eq!(list(Some("agent"), 2), (vec![4, 1], false));
+        assert_eq!(list(Some("agent"), 1), (vec![4], true));
+        fs::remove_dir_all(&home).unwrap();
+    }
 
     #[test]
     fn asks_then_logs_then_clears() {

@@ -529,10 +529,11 @@ async function saveEditor() {
     const id = await invoke("save_script", { project, originalId, script });
     if (originalId && originalId !== id) {
       // Renamed or moved: keep its log and last result.
-      for (const m of [logs, status]) {
+      for (const m of [logs, status, remembered]) {
         if (m.has(originalId)) m.set(id, m.get(originalId));
         m.delete(originalId);
       }
+      saveRemembered();
     }
     closeEditor();
     await load();
@@ -554,6 +555,8 @@ async function deleteEditor() {
     await invoke("delete_script", { id });
     logs.delete(id);
     status.delete(id);
+    remembered.delete(id);
+    saveRemembered();
     closeEditor();
     await load();
   } catch (e) {
@@ -598,7 +601,10 @@ function addParam(box, key = "", value = "", from = null, on = true) {
   const del = el("button", "ghost small", "✕");
   del.type = "button";
   del.title = t("remove_param");
-  del.onclick = () => row.remove();
+  del.onclick = () => {
+    row.remove();
+    box.dispatchEvent(new Event("input", { bubbles: true })); // removing a row is a change too
+  };
   row.append(use, k, v);
   if (from != null) {
     const tag = el("span", "from", from);
@@ -660,6 +666,14 @@ const checkedValues = (sel) => [...document.querySelectorAll(`${sel} input:check
 let runner = null; // { id, defaults } while the dialog is open
 let runArmed = null; // timeout, while a confirm: true script waits for the second click
 const runEnv = new Map(); // id -> environment name of the last run, for the log
+// Script id -> what to start the run dialog with next time, kept between launches:
+// { environment, args?, params: { KEY: { value?, on? } } }. Only differences from
+// the defaults are kept, so later changes to the config still come through.
+const remembered = new Map(Object.entries(JSON.parse(localStorage.getItem("remembered-runs") || "{}")));
+
+function saveRemembered() {
+  localStorage.setItem("remembered-runs", JSON.stringify(Object.fromEntries(remembered)));
+}
 
 function resetRunArmed() {
   clearTimeout(runArmed);
@@ -670,14 +684,18 @@ function resetRunArmed() {
 
 function openRunner(s) {
   const p = projects[s.pi];
-  runner = { id: s.id, defaults: {} };
+  // Ignored if the environment is no longer bound: its values may not fit another one.
+  let last = remembered.get(s.id);
+  if (last?.environment && !p.environments.includes(last.environment)) last = null;
+  runner = { id: s.id, defaults: {}, optional: new Set(), last };
   $("#run-title").textContent = t("run_title", { script: `${p.name} › ${s.group ? `${s.group} › ` : ""}${s.name}` });
   $("#run-base").textContent = s.base;
   const options = p.environments.map((n) => new Option(n, n));
   $("#run-env").replaceChildren(...options, new Option(t("no_environment"), ""));
-  $("#run-env").value = p.environments[0] || "";
+  $("#run-env").value = last ? last.environment : p.environments[0] || "";
   $("#run-env-wrap").hidden = !p.environments.length;
-  $("#run-args").value = joinArgs(s.args);
+  $("#run-args").value = last?.args ?? joinArgs(s.args);
+  $("#run-remember").checked = true;
   $("#run-params").replaceChildren();
   fillRunParams();
   resetRunArmed();
@@ -689,6 +707,7 @@ function openRunner(s) {
 
 // Load the defaults of the chosen environment, on top of the script's own env.
 // Parameters added by hand stay, unless the environment defines them too.
+// What was remembered applies only to the environment it was used with.
 function fillRunParams() {
   const s = scriptById.get(runner.id);
   const env = environments.find((e) => e.name === $("#run-env").value);
@@ -703,12 +722,42 @@ function fillRunParams() {
   const added = [...box.children]
     .map((row) => [row.querySelector(".key").value.trim(), row.querySelector(".val").value, row.querySelector(".use").checked])
     .filter(([k, v]) => (k || v) && !Object.hasOwn(before, k) && !Object.hasOwn(defaults, k));
+  const last = runner.last?.environment === $("#run-env").value ? runner.last.params : {};
   box.replaceChildren();
   for (const [k, v] of Object.entries(defaults)) {
-    addParam(box, k, v, Object.hasOwn(fromEnv, k) ? env.name : t("from_config"), !optional.has(k));
+    const was = Object.hasOwn(last, k) ? last[k] : null;
+    const from = was ? t("from_last_run") : Object.hasOwn(fromEnv, k) ? env.name : t("from_config");
+    addParam(box, k, was?.value ?? v, from, was?.on ?? !optional.has(k));
+  }
+  for (const [k, { value, on }] of Object.entries(last)) {
+    if (value == null || Object.hasOwn(defaults, k) || added.some(([name]) => name === k)) continue;
+    addParam(box, k, value, t("from_last_run"), on ?? true);
   }
   for (const [k, v, on] of added) addParam(box, k, v, "", on);
   runner.defaults = defaults;
+  runner.optional = optional;
+}
+
+// What differs from the defaults, in the form kept in `remembered`.
+function runChanges(params, off) {
+  const { id, defaults, optional } = runner;
+  const changes = {};
+  for (const [k, value] of Object.entries(params)) {
+    const isDefault = Object.hasOwn(defaults, k);
+    const on = !off.includes(k);
+    const change = {};
+    if (!isDefault || value !== defaults[k]) change.value = value;
+    if (on !== (isDefault ? !optional.has(k) : true)) change.on = on;
+    if (Object.keys(change).length) changes[k] = change;
+  }
+  // A default that was removed comes back unticked, so it can be found again.
+  for (const k of Object.keys(defaults)) {
+    if (!Object.hasOwn(params, k) && !optional.has(k)) changes[k] = { on: false };
+  }
+  const args = $("#run-args").value;
+  const last = { environment: $("#run-env").value, params: changes };
+  if (args !== joinArgs(scriptById.get(id).args)) last.args = args;
+  return last;
 }
 
 function closeRunner() {
@@ -721,8 +770,10 @@ async function submitRunner() {
   if (!runner || $("#run-go").disabled) return;
   const { id } = runner;
   let env;
+  let last;
   try {
     const { params, off } = readParams($("#run-params"));
+    last = runChanges(params, off);
     for (const k of off) delete params[k];
     env = params;
   } catch (e) {
@@ -738,9 +789,13 @@ async function submitRunner() {
   }
   resetRunArmed();
   $("#run-go").disabled = true;
-  runEnv.set(id, $("#run-env").value);
+  runEnv.set(id, last.environment);
+  const remember = $("#run-remember").checked;
   try {
-    await invoke("run_script", { id, params: { args: splitArgs($("#run-args").value), env, environment: $("#run-env").value } });
+    await invoke("run_script", { id, params: { args: splitArgs($("#run-args").value), env, environment: last.environment } });
+    if (remember) remembered.set(id, last);
+    else remembered.delete(id);
+    saveRemembered();
     if (runner?.id === id) closeRunner();
   } catch (e) {
     // Stay open, so what was typed isn't lost.
@@ -771,6 +826,11 @@ function resetEnvDelete() {
 function envSnapshot() {
   const rows = [...$("#em-params").children].map((r) => [r.querySelector(".key").value, r.querySelector(".val").value, r.querySelector(".use").checked]);
   return JSON.stringify([$("#em-name").value, rows.filter(([k, v]) => k || v), checkedValues("#em-projects")]);
+}
+
+// Save is only available while there is something to save.
+function syncEnvSave() {
+  $("#em-save").disabled = envSnapshot() === envEditing.saved;
 }
 
 // True if it is fine to leave the form; unsaved changes need a second try.
@@ -809,6 +869,7 @@ function openEnvManager(name) {
   envDiscardArmed = false;
   showError("#em-error", "");
   envEditing.saved = envSnapshot();
+  syncEnvSave();
   $("#env-manager").hidden = false;
   if (!env) $("#em-name").focus();
 }
@@ -821,7 +882,7 @@ function closeEnvManager() {
 }
 
 async function saveEnvManager() {
-  if (!envEditing) return;
+  if (!envEditing || $("#em-save").disabled) return;
   try {
     const { params, off } = readParams($("#em-params"));
     const environment = { name: $("#em-name").value, params, optional: off };
@@ -857,7 +918,7 @@ async function deleteEnvManager() {
 }
 
 submitOnEnter($("#em-form"), saveEnvManager);
-$("#em-form").addEventListener("input", () => { envDiscardArmed = false; showError("#em-error", ""); });
+$("#em-form").addEventListener("input", () => { envDiscardArmed = false; showError("#em-error", ""); syncEnvSave(); });
 $("#em-add").onclick = () => addParam($("#em-params")).focus();
 $("#em-new").onclick = () => envMayLeave() && openEnvManager(null);
 $("#em-close").onclick = closeEnvManager;
@@ -922,13 +983,14 @@ function closeProjEditor() {
 
 // Scripts are keyed by "project::...", so a rename moves their logs and results.
 function renameProjectKeys(from, to) {
-  for (const m of [logs, status]) {
+  for (const m of [logs, status, remembered]) {
     for (const [id, v] of [...m]) {
       if (!id.startsWith(from + "::")) continue;
       m.delete(id);
       m.set(to + id.slice(from.length), v);
     }
   }
+  saveRemembered();
   for (const key of [...collapsed]) {
     if (!key.startsWith(from + "/")) continue;
     collapsed.delete(key);
@@ -975,7 +1037,8 @@ async function deleteProjEditor() {
   }
   try {
     await invoke("delete_project", { name });
-    for (const m of [logs, status]) for (const id of [...m.keys()]) if (id.startsWith(name + "::")) m.delete(id);
+    for (const m of [logs, status, remembered]) for (const id of [...m.keys()]) if (id.startsWith(name + "::")) m.delete(id);
+    saveRemembered();
     closeProjEditor();
     await load();
   } catch (e) {
@@ -1005,6 +1068,8 @@ $("#btn-edit-proj").onclick = () => projects[current] && openProjEditor(projects
 
 let audit = null; // the backend's status while the dialog is open; enabled = null means not asked yet
 let auditClearArmed = null;
+let auditSource = ""; // whose entries are listed: "app" (a person), "agent" or "" for all
+let auditLoads = 0; // counts requests, so a slow older answer is ignored
 
 function resetAuditClear() {
   clearTimeout(auditClearArmed);
@@ -1012,9 +1077,78 @@ function resetAuditClear() {
   $("#au-clear").textContent = t("audit_clear");
 }
 
+// "9 ms", "1.4 s", "2 min 5 s"
+function formatDuration(ms) {
+  if (ms < 1000) return `${ms} ms`;
+  if (ms < 60000) return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
+function auditRow(e) {
+  const row = el("div", "au-row");
+  row.setAttribute("role", "listitem");
+  const time = String(e.time || "");
+  const who = { app: t("audit_person"), agent: t("audit_agent") }[e.source] || String(e.source || "?");
+  // Entries with an action this version doesn't know show its name.
+  const action = String(e.action || "?");
+  const label = strings[`audit_action_${action.replace(".", "_")}`] || action;
+  const info = el("div", "info");
+  const target = [e.project, e.script].filter(Boolean).join(" › ") || e.environment || "";
+  info.append(el("div", "target", target));
+  const details = [];
+  if (e.renamed_from) details.push(t("audit_renamed", { name: e.renamed_from }));
+  if (e.environment && e.environment !== target) details.push(`${t("environment")}: ${e.environment}`);
+  if (e.params?.length) details.push(`${t("audit_params")}: ${e.params.join(", ")}`);
+  if (e.imported?.length) details.push(`${t("audit_imported")}: ${e.imported.join(", ")}`);
+  if (e.reason === "app_quit") details.push(t("audit_app_quit"));
+  if (details.length) {
+    const line = el("div", "details", details.join(" · "));
+    line.title = line.textContent;
+    info.append(line);
+  }
+  const result = [];
+  if (e.code != null) result.push(t("audit_code", { code: e.code }));
+  if (e.signal != null) result.push(t("audit_signal", { signal: e.signal }));
+  if (e.duration_ms != null) result.push(formatDuration(e.duration_ms));
+  const failed = e.action === "script.start_failed" || e.signal != null || (e.code != null && e.code !== 0);
+  row.append(
+    el("span", "time", `${time.slice(0, 10)} ${time.slice(11, 19)}`),
+    el("span", `who ${e.source === "agent" ? "agent" : ""}`, who),
+    el("span", "action", label),
+    info,
+    el("span", `result${failed ? " fail" : ""}`, result.join(" · ")),
+  );
+  return row;
+}
+
+async function loadAuditEntries() {
+  const request = ++auditLoads;
+  for (const b of document.querySelectorAll("#au-filter button")) {
+    b.setAttribute("aria-pressed", String(b.dataset.source === auditSource));
+  }
+  let res = { entries: [], more: false };
+  let error = "";
+  try {
+    res = await invoke("audit_entries", { source: auditSource || null });
+  } catch (e) {
+    error = String(e);
+  }
+  if (!audit || request !== auditLoads) return;
+  const rows = res.entries.map(auditRow);
+  $("#au-list").replaceChildren(...(rows.length ? rows : [el("div", error ? "empty ed-error" : "empty", error || t("audit_empty"))]));
+  $("#au-list").scrollTop = 0;
+  $("#au-more").hidden = !res.more;
+  $("#au-more").textContent = t("audit_more", { n: rows.length });
+}
+
 function renderAudit() {
   const asking = audit.enabled === null;
   $("#au-title").textContent = asking ? t("audit_ask") : t("audit_log");
+  $("#au-box").classList.toggle("viewing", !asking);
+  $("#au-view").hidden = asking;
+  $("#au-info").classList.toggle("asking", asking);
+  if (asking) $("#au-info").open = true; // must be read before choosing
   $("#au-lang").hidden = !asking; // the sidebar's menu is covered by the dialog
   $("#au-state").hidden = asking;
   $("#au-state").className = audit.enabled ? "on" : "";
@@ -1027,12 +1161,14 @@ function renderAudit() {
   resetAuditClear();
   showError("#au-error", audit.error ? t("audit_write_failed", { error: audit.error }) : "");
   $("#audit").hidden = false;
+  if (!asking) loadAuditEntries();
 }
 
 async function openAudit(onlyIfUnanswered) {
   const res = await invoke("audit_status");
   if (onlyIfUnanswered && res.enabled !== null) return;
   audit = res;
+  $("#au-info").open = false;
   renderAudit();
 }
 
@@ -1072,6 +1208,13 @@ $("#btn-audit").onclick = () => { closePalette(); openAudit(false); };
 $("#au-on").onclick = () => chooseAudit(true);
 $("#au-off").onclick = () => chooseAudit(false);
 $("#au-close").onclick = closeAudit;
+$("#au-reload").onclick = () => openAudit(false); // also shows Clear once there is something to clear
+$("#au-filter").onclick = (e) => {
+  const button = e.target.closest("button");
+  if (!button) return;
+  auditSource = button.dataset.source;
+  loadAuditEntries();
+};
 $("#au-clear").onclick = clearAudit;
 $("#au-open").onclick = () => invoke("open_dir", { path: audit.dir, terminal: false }).catch((e) => showError("#au-error", String(e)));
 

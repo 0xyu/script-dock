@@ -1,0 +1,14 @@
+{
+  "name": "script-dock",
+  "description": "Agent skill for ScriptDock, a local macOS script launcher",
+  "owner": { "name": "0xyu" },
+  "plugins": [
+    {
+      "name": "script-dock",
+      "source": "./",
+      "description": "List, run and register the project scripts saved in the ScriptDock app on macOS.",
+      "category": "development",
+      "tags": ["macos", "script-runner", "npm-scripts", "shell-scripts", "deploy"]
+    }
+  ]
+}

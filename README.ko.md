@@ -1,16 +1,26 @@
-# ScriptDock
+# ScriptDock: macOS용 스크립트 런처
 
 [English](README.md) | [日本語](README.ja.md) | 한국어 | [繁體中文](README.zh-TW.md)
 
-sh / ps1 / npm 스크립트를 프로젝트별로 정리하고 실시간 로그를 보며 실행하는 가벼운 macOS 런처입니다.
+sh / ps1 / npm 스크립트를 프로젝트별로 정리하고 실시간 로그를 보며 실행하는 가벼운 오픈 소스 macOS 런처입니다. sandbox나 production 같은 환경을 골라 실행할 수 있고, Claude Code 같은 AI 코딩 에이전트도 포함된 agent skill로 같은 스크립트를 실행할 수 있습니다.
 
 **100% 로컬: 클라우드도, 계정도, 텔레메트리도 없습니다. 데이터는 Mac에만 보관됩니다.** 자세한 내용은 [개인정보 보호](#개인정보-보호)를 참고하세요.
+
+![ScriptDock 기본 화면](docs/images/main.png)
 
 - Tauri 2 + 순수 HTML/JS (React 같은 프레임워크 없음)
 - 유휴 상태에서 CPU 사용률이 거의 0: 폴링과 파일 감시가 없으며 출력은 80 ms마다 묶어서 갱신
 - 스크립트마다 로그를 최대 3000줄까지만 보관하므로 메모리 사용량이 계속 늘지 않음
 - 각 스크립트는 별도의 프로세스 그룹에서 실행되므로 “중지”를 누르면 하위 프로세스도 함께 종료
 - 앱을 종료하면 실행 중인 스크립트가 모두 중지됨
+
+## 이런 경우에 적합합니다
+
+- 여러 저장소에 흩어진 개발 서버, 빌드, 배포, 마이그레이션 스크립트를 한 창에서 관리하고 싶을 때
+- 같은 스크립트를 변수가 서로 다른 여러 환경에서 실행할 때
+- 코딩 에이전트가 매개변수 값을 표시하지 않고 저장된 스크립트를 실행하게 하고 싶을 때
+
+예약 실행 도구나 CI 시스템은 아닙니다. macOS 11 이상에서만 동작하며, 아직 빌드된 다운로드 파일이 없어 소스에서 직접 빌드해야 합니다.
 
 ## 빌드 (처음 한 번만)
 
@@ -106,6 +116,8 @@ projects:
 
 환경은 sandbox나 production처럼 이름을 붙인 기본 매개변수 모음입니다. 프로젝트에 연결하면 그 프로젝트의 스크립트를 실행할 때 선택할 수 있습니다.
 
+![ScriptDock 환경 설정](docs/images/environments.png)
+
 - 왼쪽 아래의 “환경 관리”: 환경을 추가, 편집, 삭제하고 기본 매개변수를 설정하며 사용할 프로젝트를 체크
 - “프로젝트 편집”에서도 환경을 체크할 수 있으며, 여러 개라면 기본 환경을 선택할 수 있음
 - 환경 하나를 여러 프로젝트에, 프로젝트 하나에 여러 환경을 연결할 수 있음
@@ -144,7 +156,10 @@ environments:
 
 “실행”을 클릭하면 먼저 대화상자가 열립니다. 이번 실행에 쓰일 매개변수(선택한 환경의 기본값과 프로젝트 / 그룹 / 스크립트의 `env`)와 명령줄 인수(스크립트의 `args`)가 표시됩니다. 변경, 추가, 제거한 다음 “실행”을 클릭하거나 “닫기”를 클릭해 취소하세요.
 
-- 변경한 내용은 이번 실행에만 적용되며 설정에 저장되지 않음
+![ScriptDock 실행 대화상자](docs/images/run-dialog.png)
+
+- 변경한 내용은 `config.yaml`에 저장되지 않음. “이 스크립트에 기억해 두고 다음 실행 때 사용”을 선택하면(기본값) 이번에 쓴 환경, 매개변수, 인수가 다음에 같은 스크립트를 실행할 때 미리 채워지며, 지난번 값에는 “지난번”이라고 표시됨
+- 선택을 해제하고 실행하면 다음에는 기본값으로 돌아감. 기억한 매개변수는 실행할 때와 같은 환경에서만 쓰이며, agent skill에서는 쓰이지 않음
 - 환경을 바꾸면 기본값을 다시 불러오며, 직접 추가한 매개변수는 유지됨
 - Enter = 실행, ⇧Enter = 값 안에서 줄바꿈, Esc = 닫기
 - `confirm: true`인 스크립트는 “실행”을 두 번 클릭해야 함
@@ -175,12 +190,13 @@ YAML을 직접 작성하지 않아도 됩니다.
 | 프로젝트, 스크립트, 환경 | `~/.config/script-dock/config.yaml` |
 | 활동 기록 (켠 경우에만) | `~/Library/Logs/ScriptDock/audit-YYYY-MM.jsonl` |
 | 활동 기록 사용 여부 | `~/Library/Application Support/ScriptDock/settings.json` |
+| 그룹 접힘 상태, 언어, 기억한 실행 설정 (변경한 매개변수 값이 일반 텍스트로 포함됨) | `~/Library/WebKit/io.github.0xyu.scriptdock` |
 
-앱이 제어할 수 없는 것이 두 가지 있습니다. 스크립트 자체가 네트워크를 사용할 수 있고, agent skill을 사용하면 Claude가 스크립트 이름, 매개변수 이름, 스크립트 출력을 볼 수 있습니다.
+앱이 제어할 수 없는 것이 두 가지 있습니다. 스크립트 자체가 네트워크를 사용할 수 있고, agent skill을 사용하면 에이전트와 그 모델 제공업체가 스크립트 이름, 매개변수 이름, 스크립트 출력을 볼 수 있습니다.
 
 ### 활동 기록
 
-처음 실행할 때 스크립트를 실행하고 변경한 기록을 남길지 묻습니다. “켜기”를 선택하지 않으면 아무것도 기록하지 않습니다. 왼쪽 아래의 “활동 기록”에서 켜거나 끄고, 폴더를 열고, 기록을 지울 수 있습니다.
+처음 실행할 때 스크립트를 실행하고 변경한 기록을 남길지 묻습니다. “켜기”를 선택하지 않으면 아무것도 기록하지 않습니다. 왼쪽 아래의 “활동 기록”에서 최신 기록 500개를 보고 작업자를 “사람”(앱에서 한 작업) 또는 “Agent”(agent skill로 한 작업)로 걸러 볼 수 있습니다. 기록을 켜거나 끄고, 폴더를 열고, 기록을 지울 수도 있습니다.
 
 > ⚠️ **기록이 사라질 수 있습니다.** 기록은 시스템 로그 폴더에 저장되므로 macOS나 정리 도구가 삭제할 수 있으며 복구할 수 없습니다. 오래 보관하려면 직접 백업하세요.
 
@@ -194,17 +210,30 @@ YAML을 직접 작성하지 않아도 됩니다.
 {"time":"2026-12-27T18:09:00+08:00","source":"app","action":"script.start","project":"api","script":"Deploy","environment":"sandbox","params":["AWS_PROFILE"],"pid":4321}
 ```
 
-## Agent skill (Claude Code에서 ScriptDock 사용)
+## Agent skill (Claude Code 등의 에이전트에서 ScriptDock 사용)
 
-`skill/script-dock`은 agent skill입니다. 이를 사용하면 Claude가 프로젝트를 나열하고, 선택한 환경으로 스크립트를 실행하고, 스크립트와 비밀이 아닌 매개변수를 추가할 수 있습니다. 매개변수 이름만 표시하고 값은 표시하지 않습니다.
+`skills/script-dock`은 agent skill입니다. 이를 사용하면 코딩 에이전트가 프로젝트를 나열하고, 선택한 환경으로 스크립트를 실행하고, 스크립트와 비밀이 아닌 매개변수를 추가할 수 있습니다. 매개변수 이름만 표시하고 값은 표시하지 않습니다.
 
-설치하려면 이 저장소 폴더에서 다음을 실행하세요 (업데이트할 때도 동일).
+다음 방법 중 하나로 설치하세요. Claude Code 플러그인으로 설치:
 
-```bash
-mkdir -p ~/.claude/skills && cp -R skill/script-dock ~/.claude/skills/
+```
+/plugin marketplace add 0xyu/script-dock
+/plugin install script-dock@script-dock
 ```
 
-그런 다음 새 Claude Code 세션을 시작해 `/script-dock`을 입력하거나 “script-dock으로 내 프로젝트를 나열해 줘”라고 말하세요.
+Claude Code, Codex, Cursor 등에서 [skills CLI](https://github.com/vercel-labs/skills)로 설치:
+
+```bash
+npx skills add 0xyu/script-dock -g
+```
+
+Claude Code에 직접 설치하려면 이 저장소 폴더에서 실행 (업데이트할 때도 동일):
+
+```bash
+mkdir -p ~/.claude/skills && cp -R skills/script-dock ~/.claude/skills/
+```
+
+그런 다음 새 세션을 시작해 `/script-dock`(플러그인으로 설치했다면 `/script-dock:script-dock`)을 입력하거나 “script-dock으로 내 프로젝트를 나열해 줘”라고 말하세요.
 한 프로젝트에서만 사용하려면 해당 프로젝트의 `.claude/skills/`에 복사하세요. macOS에 포함된 `/usr/bin/ruby`를 사용하므로 다른 것은 필요 없습니다.
 
 ## 언어

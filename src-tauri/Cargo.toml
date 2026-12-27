@@ -2,8 +2,11 @@
 name = "script-dock"
 version = "0.1.0"
 edition = "2021"
+description = "A local macOS app to organize and run project scripts, with environments and live logs"
 license = "MIT"
 repository = "https://github.com/0xyu/script-dock"
+keywords = ["macos", "script-runner", "launcher", "npm-scripts", "tauri"]
+categories = ["development-tools"]
 
 [lib]
 name = "script_dock_lib"

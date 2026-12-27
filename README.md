@@ -1,16 +1,26 @@
-# ScriptDock
+# ScriptDock: script launcher for macOS
 
 English | [日本語](README.ja.md) | [한국어](README.ko.md) | [繁體中文](README.zh-TW.md)
 
-A lightweight macOS launcher that organizes your sh / ps1 / npm scripts by project and runs them with live logs.
+ScriptDock is a free, open-source macOS app that organizes your sh / ps1 / npm scripts by project and runs them with live logs and named environments such as sandbox or production. AI coding agents such as Claude Code can list and run the same scripts through the included [agent skill](#agent-skill-use-scriptdock-from-claude-code-and-other-agents).
 
 **100% local: no cloud, no account, no telemetry. Your data stays on your Mac.** See [Privacy](#privacy).
+
+![ScriptDock main window: scripts grouped by project, with the live log of a running dev server](docs/images/main.png)
 
 - Tauri 2 + plain HTML/JS (no React or other framework)
 - Close to 0 CPU when idle: no polling, no file watching, and output is refreshed in batches every 80 ms
 - Keeps at most 3000 log lines per script, so memory doesn't keep growing
 - Each script runs in its own process group, so Stop also ends the child processes it started
 - Quitting the app stops every script that is still running
+
+## When to use it
+
+- Your dev servers, builds, deploys and migrations are spread over many repositories, and you want them in one window
+- You run the same script against several environments, each with its own variables
+- You want a coding agent to run your saved scripts without printing the parameter values
+
+It is not a scheduler or a CI system, it runs on macOS only (11 or later), and there is no prebuilt download yet, so you build it from source.
 
 ## Build (only needed once)
 
@@ -106,6 +116,8 @@ The optional global setting `shell: /bin/zsh` sets the shell for `cmd:` (default
 
 An environment is a named set of default parameters, such as sandbox or production. Once it is bound to a project, you can choose it when running that project's scripts.
 
+![ScriptDock environments: the parameters of a sandbox environment and the projects that use it](docs/images/environments.png)
+
 - **Environments** at the bottom left: add, edit and delete environments, set default parameters, and tick the projects that use them
 - **Edit project** also lets you tick environments, and choose the default one if there are several
 - An environment can be bound to several projects, and a project to several environments
@@ -144,7 +156,10 @@ Parameters are stored as plain text in `config.yaml`, so it is better not to kee
 
 **Run** first opens a dialog with the parameters for this run (the defaults of the chosen environment, plus the project / group / script `env`) and the command-line arguments (the script's `args`). Change, add or remove them, then click **Run**, or **Close** to cancel.
 
-- Changes apply to this run only and are not saved to the config
+![ScriptDock run dialog: environment, parameters and arguments for a deploy script](docs/images/run-dialog.png)
+
+- Changes are not saved to `config.yaml`. With **Remember for this script and use next time** ticked (the default), the environment, parameters and arguments of this run are filled in the next time you run this script; values that came from there are marked “last run”
+- Untick it to go back to the defaults next time. Remembered parameters are only used with the environment they were run with, and the agent skill ignores them
 - Switching the environment reloads its defaults; parameters you added by hand stay
 - Enter = run, ⇧Enter = line break in a value, Esc = close
 - Scripts with `confirm: true` need two clicks on **Run**
@@ -175,12 +190,13 @@ The app makes no network requests. Everything it stores is in files on your Mac:
 | Projects, scripts, environments | `~/.config/script-dock/config.yaml` |
 | Activity log (only if you enable it) | `~/Library/Logs/ScriptDock/audit-YYYY-MM.jsonl` |
 | Whether the activity log is on | `~/Library/Application Support/ScriptDock/settings.json` |
+| Collapsed groups, language, remembered run settings (including changed parameter values, in plain text) | `~/Library/WebKit/io.github.0xyu.scriptdock` |
 
-Two things are outside the app's control: your scripts may use the network themselves, and if you use the agent skill, Claude sees script names, parameter names and script output.
+Two things are outside the app's control: your scripts may use the network themselves, and if you use the agent skill, the agent and its model provider see script names, parameter names and script output.
 
 ### Activity log
 
-At first launch the app asks whether to keep a history of the scripts you run and change. Nothing is recorded unless you choose **Enable**. Under **Activity log** at the bottom left you can turn it on or off, open its folder, or clear it.
+At first launch the app asks whether to keep a history of the scripts you run and change. Nothing is recorded unless you choose **Enable**. Under **Activity log** at the bottom left you can view the newest 500 entries, show only those by a **Person** (done in the app) or an **Agent** (done through the agent skill), turn the log on or off, open its folder, or clear it.
 
 > ⚠️ **The history can be lost.** It is kept in the system's log folder, where macOS or cleanup tools may delete it, and it cannot be recovered. If you need to keep it, back it up yourself.
 
@@ -194,17 +210,30 @@ At first launch the app asks whether to keep a history of the scripts you run an
 {"time":"2026-12-27T18:09:00+08:00","source":"app","action":"script.start","project":"api","script":"Deploy","environment":"sandbox","params":["AWS_PROFILE"],"pid":4321}
 ```
 
-## Agent skill (use ScriptDock from Claude Code)
+## Agent skill (use ScriptDock from Claude Code and other agents)
 
-`skill/script-dock` is an agent skill. With it, Claude can list your projects, run scripts with a chosen environment, and add scripts and non-secret parameters. It shows parameter names only, never their values.
+`skills/script-dock` is an agent skill. With it, a coding agent can list your projects, run scripts with a chosen environment, and add scripts and non-secret parameters. It shows parameter names only, never their values.
 
-To install it, run this in the repository folder (and again to update):
+Install it in one of these ways. In Claude Code, as a plugin:
 
-```bash
-mkdir -p ~/.claude/skills && cp -R skill/script-dock ~/.claude/skills/
+```
+/plugin marketplace add 0xyu/script-dock
+/plugin install script-dock@script-dock
 ```
 
-Then start a new Claude Code session and type `/script-dock`, or just say "list my projects with script-dock".
+In Claude Code, Codex, Cursor and other agents, with the [skills CLI](https://github.com/vercel-labs/skills):
+
+```bash
+npx skills add 0xyu/script-dock -g
+```
+
+Or by hand for Claude Code, in the repository folder (run it again to update):
+
+```bash
+mkdir -p ~/.claude/skills && cp -R skills/script-dock ~/.claude/skills/
+```
+
+Then start a new session and type `/script-dock` (`/script-dock:script-dock` if you installed the plugin), or just say "list my projects with script-dock".
 To use it in one project only, copy it to that project's `.claude/skills/`. It uses `/usr/bin/ruby`, which comes with macOS; nothing else is needed.
 
 ## Languages

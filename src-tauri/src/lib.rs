@@ -1480,7 +1480,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![set_language, load_projects, run_script, stop_script, save_script, delete_script, save_project, scan_project, delete_project, save_environment, delete_environment, pick_dir, open_config, open_dir, audit::audit_status, audit::set_audit, audit::clear_audit])
+        .invoke_handler(tauri::generate_handler![set_language, load_projects, run_script, stop_script, save_script, delete_script, save_project, scan_project, delete_project, save_environment, delete_environment, pick_dir, open_config, open_dir, audit::audit_status, audit::audit_entries, audit::set_audit, audit::clear_audit])
         .build(tauri::generate_context!())
         .expect("failed to start ScriptDock");
 
