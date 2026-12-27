@@ -1,0 +1,28 @@
+[package]
+name = "script-dock"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/0xyu/script-dock"
+
+[lib]
+name = "script_dock_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+libc = "0.2"
+
+# Small, fast binary
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ScriptDock</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand">Scripts</div>
+    <nav id="projects"></nav>
+    <div class="side-actions">
+      <button id="btn-add-proj" data-i18n="new_project_plus">＋ New project</button>
+      <button id="btn-palette" title="⌘K"><span data-i18n="search_scripts">Search scripts</span> <kbd>⌘K</kbd></button>
+      <button id="btn-envs" data-i18n="environments">Environments</button>
+      <button id="btn-edit" title="⌘E" data-i18n="edit_config">Edit config</button>
+      <button id="btn-reload" title="⌘R" data-i18n="reload">Reload</button>
+      <button id="btn-audit" data-i18n="audit_log">Activity log</button>
+      <select id="lang" class="lang" aria-label="Language"></select>
+    </div>
+  </aside>
+
+  <main>
+    <header id="head">
+      <div class="title-wrap">
+        <h1 id="p-name"></h1>
+        <button id="p-cwd" class="link" title="Open in Finder" data-i18n-title="open_in_finder"></button>
+      </div>
+      <button id="btn-edit-proj" class="ghost" data-i18n="edit_project">Edit project</button>
+      <button id="btn-scan" class="ghost" title="Scan the project folder and add new .sh scripts (⇧⌘R)" data-i18n-title="scan_hint" data-i18n="scan">Scan scripts</button>
+      <button id="btn-add" title="⌘N" data-i18n="new_script_plus">＋ New script</button>
+      <button id="btn-term" class="ghost" data-i18n="terminal">Terminal</button>
+    </header>
+    <div id="banner" hidden></div>
+    <section id="scripts"></section>
+
+    <section id="log">
+      <div class="log-head">
+        <span id="log-title" data-i18n="log">Log</span>
+        <span id="log-status"></span>
+        <span class="spacer"></span>
+        <button id="btn-clear" class="ghost small" data-i18n="clear">Clear</button>
+      </div>
+      <pre id="log-body"></pre>
+    </section>
+  </main>
+
+  <div id="palette" hidden>
+    <div class="pal-box">
+      <input id="pal-input" placeholder="Type a script or project name, Enter to run…" data-i18n-placeholder="palette_hint" autocomplete="off" spellcheck="false" />
+      <ul id="pal-list"></ul>
+    </div>
+  </div>
+
+  <div id="editor" hidden>
+    <form class="ed-box" id="ed-form" autocomplete="off">
+      <h2 id="ed-title" data-i18n="new_script">New script</h2>
+      <label><span data-i18n="name">Name</span><input id="ed-name" spellcheck="false" /></label>
+      <label><span data-i18n="group">Group</span><input id="ed-group" list="ed-groups" placeholder="No group (pick one, or type a new name)" data-i18n-placeholder="group_hint" spellcheck="false" /></label>
+      <datalist id="ed-groups"></datalist>
+      <div class="ed-kind">
+        <label><input type="radio" name="ed-kind" value="cmd" checked /> <span data-i18n="command">Command</span></label>
+        <label><input type="radio" name="ed-kind" value="file" /> <span data-i18n="script_file">Script file</span></label>
+      </div>
+      <label id="ed-cmd-wrap"><span data-i18n="command">Command</span><textarea id="ed-cmd" rows="3" spellcheck="false" placeholder="npm run start:dev"></textarea></label>
+      <label id="ed-file-wrap"><span data-i18n="file">File</span><input id="ed-file" spellcheck="false" placeholder="./scripts/deploy.sh (relative to the folder, ~ works)" data-i18n-placeholder="file_hint" /></label>
+      <label><span data-i18n="arguments">Arguments</span><input id="ed-args" spellcheck="false" placeholder="Optional, separated by spaces; quote values with spaces" data-i18n-placeholder="args_hint" /></label>
+      <label><span data-i18n="folder">Folder</span><input id="ed-cwd" spellcheck="false" placeholder="Optional, defaults to the project / group folder" data-i18n-placeholder="cwd_hint" /></label>
+      <label><span data-i18n="env_vars">Environment variables</span><textarea id="ed-env" rows="2" spellcheck="false" placeholder="Optional, one KEY=value per line" data-i18n-placeholder="env_hint"></textarea></label>
+      <label class="check"><input type="checkbox" id="ed-confirm" /> <span data-i18n="confirm_option">Ask for a second click before running (good for deploys)</span></label>
+      <div id="ed-error" hidden></div>
+      <div class="ed-actions">
+        <button type="button" id="ed-delete" class="danger" data-i18n="delete">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="ed-cancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="primary" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="proj-editor" class="modal" hidden>
+    <form class="ed-box" id="pe-form" autocomplete="off">
+      <h2 id="pe-title" data-i18n="new_project">New project</h2>
+      <label><span data-i18n="name">Name</span><input id="pe-name" spellcheck="false" placeholder="shop" /></label>
+      <label><span data-i18n="project_folder">Project folder</span>
+        <span class="with-btn">
+          <input id="pe-cwd" spellcheck="false" placeholder="~/code/shop" />
+          <button type="button" id="pe-pick" data-i18n="choose">Choose…</button>
+        </span>
+      </label>
+      <label class="check"><input type="checkbox" id="pe-npm" /> <span data-i18n="npm_option">List the scripts in package.json automatically</span></label>
+      <label class="check" id="pe-sh-wrap"><input type="checkbox" id="pe-sh" checked /> <span data-i18n="import_sh_option">Import all .sh files in the folder (as ungrouped scripts)</span></label>
+      <label><span data-i18n="env_vars">Environment variables</span><textarea id="pe-env" rows="2" spellcheck="false" placeholder="Optional, for every script in this project, one KEY=value per line" data-i18n-placeholder="project_env_hint"></textarea></label>
+      <div class="field">
+        <span data-i18n="bound_environments">Environments for this project</span>
+        <div id="pe-envs" class="checks"></div>
+      </div>
+      <label id="pe-default-wrap"><span data-i18n="default_environment">Default environment (preselected when running)</span><select id="pe-default"></select></label>
+      <div id="pe-error" class="ed-error" hidden></div>
+      <div class="ed-actions">
+        <button type="button" id="pe-delete" class="danger" data-i18n="delete_project">Delete project</button>
+        <span class="spacer"></span>
+        <button type="button" id="pe-cancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="primary" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="env-manager" class="modal" hidden>
+    <form class="ed-box env-box" id="em-form" autocomplete="off">
+      <h2 data-i18n="environments">Environments</h2>
+      <div class="env-cols">
+        <div class="env-side">
+          <div id="em-list"></div>
+          <button type="button" id="em-new" class="ghost small" data-i18n="new_environment_plus">＋ New environment</button>
+        </div>
+        <div class="env-main">
+          <label><span data-i18n="name">Name</span><input id="em-name" placeholder="sandbox" spellcheck="false" /></label>
+          <div class="field">
+            <span data-i18n="env_params_label">Parameters (passed as environment variables). Ticked = passed by default</span>
+            <div id="em-params" class="params"></div>
+            <button type="button" id="em-add" class="ghost small" data-i18n="add_param">＋ Add parameter</button>
+          </div>
+          <div class="field">
+            <span data-i18n="bind_projects">Use in projects</span>
+            <div id="em-projects" class="checks"></div>
+          </div>
+        </div>
+      </div>
+      <div id="em-error" class="ed-error" hidden></div>
+      <div class="ed-actions">
+        <button type="button" id="em-delete" class="danger" data-i18n="delete_environment">Delete environment</button>
+        <span class="spacer"></span>
+        <button type="button" id="em-close" data-i18n="close">Close</button>
+        <button type="submit" class="primary" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="runner" class="modal" hidden>
+    <form class="ed-box" id="run-form" autocomplete="off">
+      <h2 id="run-title" data-i18n="run_script">Run script</h2>
+      <div id="run-base"></div>
+      <label id="run-env-wrap"><span data-i18n="environment">Environment</span><select id="run-env"></select></label>
+      <div class="field">
+        <span data-i18n="run_params_label">Parameters (passed as environment variables). Only ticked ones are passed</span>
+        <div id="run-params" class="params"></div>
+        <button type="button" id="run-add" class="ghost small" data-i18n="add_param">＋ Add parameter</button>
+      </div>
+      <label><span data-i18n="cli_args">Command-line arguments</span><textarea id="run-args" rows="1" spellcheck="false" placeholder="Optional, separated by spaces; quote values with spaces" data-i18n-placeholder="args_hint"></textarea></label>
+      <div class="hint" data-i18n="run_hint">Changes here apply to this run only</div>
+      <div id="run-error" class="ed-error" hidden></div>
+      <div class="ed-actions">
+        <span class="spacer"></span>
+        <button type="button" id="run-close" data-i18n="close">Close</button>
+        <button type="submit" id="run-go" class="primary" data-i18n="run">Run</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Asks at first launch whether to keep an activity log; later used to manage it. -->
+  <div id="audit" class="modal" hidden>
+    <div class="ed-box" role="dialog" aria-modal="true" aria-labelledby="au-title">
+      <div class="au-head">
+        <h2 id="au-title" data-i18n="audit_log">Activity log</h2>
+        <select id="au-lang" class="lang" aria-label="Language"></select>
+      </div>
+      <div id="au-state"></div>
+      <p data-i18n="audit_about"></p>
+      <p data-i18n="audit_contents"></p>
+      <p class="au-risk">⚠️ <strong data-i18n="audit_risk_title"></strong> <span data-i18n="audit_risk"></span></p>
+      <div id="au-error" class="ed-error" hidden></div>
+      <div class="ed-actions">
+        <button type="button" id="au-clear" class="danger" data-i18n="audit_clear">Clear history</button>
+        <button type="button" id="au-open" data-i18n="audit_open">Open log folder</button>
+        <span class="spacer"></span>
+        <button type="button" id="au-close" data-i18n="close">Close</button>
+        <button type="button" id="au-off"></button>
+        <button type="button" id="au-on" class="primary" data-i18n="audit_enable">Enable</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
